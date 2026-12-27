@@ -1,0 +1,22 @@
+name: Linux
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        mode: [strict]
+        include:
+          - cc: gcc
+            mode: sanitized
+            sanitize: "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make test CC="${{ matrix.cc }}" EXTRA="-Werror ${{ matrix.sanitize }}"

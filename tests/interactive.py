@@ -9,12 +9,13 @@ with tempfile.TemporaryDirectory() as tmp:
     pid, fd = pty.fork()
     if not pid:
         os.chdir(tmp)
-        os.execv(shell, [shell])
+        os.environ["NO_COLOR"]="1"
+        os.execv(shell, [shell, "--history"])
 
     def send(data):
         os.write(fd, data)
 
-    def expect(marker=b"nova > "):
+    def expect(marker=b" > "):
         buf = b""
         end = time.monotonic()+5
         while marker not in buf:
@@ -47,6 +48,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert b"Running" in expect()
         time.sleep(.35)
         assert not open(f"/proc/{pid}/task/{pid}/children").read().strip()
+        send(b"history\n")
+        assert b"  1  sleep 30|cat" in expect()
         send(b"junk\x03")
         expect()
         send(b"\x04")

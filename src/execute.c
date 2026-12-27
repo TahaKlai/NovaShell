@@ -2,6 +2,12 @@
 static int builtin(char **v) {
   if (!strcmp(*v, "jobs") || !strcmp(*v, "fg") || !strcmp(*v, "bg"))
     return job_builtin(v);
+  if (!strcmp(*v, "help")) {
+    help();
+    return 0;
+  }
+  if (!strcmp(*v, "history"))
+    return show_history();
   int exporting = !strcmp(*v, "export");
   if (exporting || !strcmp(*v, "unset")) {
     if (!v[1]) {
@@ -46,8 +52,18 @@ static int builtin(char **v) {
     return 0;
   }
   if (!strcmp(*v, "exit")) {
+    long code = status;
+    if (v[1]) {
+      char *end;
+      errno = 0;
+      code = strtol(v[1], &end, 10);
+      if (errno || *end || end == v[1] || v[2]) {
+        fprintf(stderr, "exit: expected one integer\n");
+        return 2;
+      }
+    }
     done = 1;
-    return v[1] ? strtol(v[1], NULL, 10) & 255 : status;
+    return (unsigned char)code;
   }
   return -1;
 }
@@ -116,7 +132,8 @@ static void child(Command *c, int prev, int p[]) {
 int execute(Command *cmd, size_t count, int background) {
   char *name = cmd->argv[0];
   if (!background && count == 1 &&
-      (!strcmp(name, "jobs") || !strcmp(name, "fg") || !strcmp(name, "bg") ||
+      (!strcmp(name, "help") || !strcmp(name, "history") ||
+       !strcmp(name, "jobs") || !strcmp(name, "fg") || !strcmp(name, "bg") ||
        !strcmp(name, "export") || !strcmp(name, "unset") ||
        !strcmp(name, "cd") || !strcmp(name, "pwd") || !strcmp(name, "exit")))
     return parent(cmd);

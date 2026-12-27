@@ -31,3 +31,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("missing_nova_cmd || printf $?", "127")
     check("export 1BAD=x", code=2, err="invalid")
     check("false|true\ntrue|false", code=1)
+
+    check("exit invalid\nprintf $?", "2", err="integer")
+    check("history", "History disabled. Start with --history to enable.\n")
+    check("printf a&&printf b||printf c", "ab")
+    check("cat <absent\npwd", tmp+"\n", err="absent")

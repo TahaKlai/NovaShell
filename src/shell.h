@@ -50,3 +50,5 @@ void reset_child(void);
 int job_builtin(char **v);
 int launch(Job *j, int gate, int background);
 void abort_job(Job *j);
+void help(void);
+int show_history(void);
