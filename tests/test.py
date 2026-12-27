@@ -24,3 +24,10 @@ with tempfile.TemporaryDirectory() as tmp:
     for bad in ("|pwd", "cat|", "echo >", "pwd >> <x"):
         check(bad, code=2, err="syntax")
     check("ls /proc/self/fd|wc -l\n"+"pwd>file\nprintf a|cat>file\n"*60+"ls /proc/self/fd|wc -l", "4\n4\n")
+
+    check("export X='a b' && printf '<%s>' $X \"$X\" '$X' \\$X\nunset X && printf '<%s>' $X", "<a b><a b><$X><$X><>")
+    check("false && pwd>skip || printf $?\ntrue || false && printf $?", "10")
+    assert not Path(tmp, "skip").exists()
+    check("missing_nova_cmd || printf $?", "127")
+    check("export 1BAD=x", code=2, err="invalid")
+    check("false|true\ntrue|false", code=1)

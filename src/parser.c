@@ -2,7 +2,7 @@
 static int redirect(char *s) {
   return *s == '<' || *s == '>' || !strcmp(s, "2>");
 }
-static int separator(char *s) { return !strcmp(s, "|"); }
+static int separator(char *s) { return *s == '|' || *s == '&'; }
 int run(char **v) {
   size_t n = 0;
   while (v[n])
@@ -39,26 +39,45 @@ int run(char **v) {
     if (!c->argc)
       goto syntax;
     a++;
+    c->op = v[i];
     if (!v[i])
       break;
+    if (!strcmp(v[i], "&"))
+      goto syntax;
     i++;
   }
-  for (size_t j = 0; j < n; j++) {
-    char *s = expand(v[j]);
-    if (!s) {
-      perror("expand");
-      goto end;
+  char **owned = calloc(n + 1, sizeof *owned);
+  if (!owned)
+    goto end;
+  size_t used = 0;
+  int take = 1;
+  for (size_t first = 0; first < k;) {
+    size_t last = first;
+    while (cmd[last].op && !strcmp(cmd[last].op, "|"))
+      last++;
+    if (take) {
+      for (size_t j = first; j <= last; j++) {
+        Command *c = &cmd[j];
+        for (size_t b = 0; b < c->argc + c->nr; b++) {
+          char **slot = b < c->argc ? &c->argv[b] : &c->red[b - c->argc].path;
+          *slot = owned[used++] = expand(*slot);
+          if (!*slot) {
+            perror("expand");
+            release(owned);
+            goto end;
+          }
+        }
+      }
+      status = execute(cmd + first, last - first + 1);
+      if (done)
+        break;
     }
-    for (size_t b = 0; b < a; b++)
-      if (args[b] == v[j])
-        args[b] = s;
-    for (size_t b = 0; b < r; b++)
-      if (red[b].path == v[j])
-        red[b].path = s;
-    free(v[j]);
-    v[j] = s;
+    char *op = cmd[last].op;
+    take = op && (!strcmp(op, "&&") ? status == 0 : status != 0);
+    first = last + 1;
   }
-  rc = execute(cmd, k);
+  release(owned);
+  rc = status;
   goto end;
 syntax:
   fprintf(stderr, "syntax error near token %zu\n", i + 1);

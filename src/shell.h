@@ -18,9 +18,13 @@ typedef struct {
   char *path;
 } Redirect;
 typedef struct {
+  char *op;
   char **argv;
   size_t argc, nr;
   Redirect *red;
 } Command;
 int execute(Command *cmd, size_t count);
 char *expand(char *s);
+
+#include <stdint.h>
+int valid_name(const char *s);

@@ -1,5 +1,26 @@
 #include "shell.h"
 static int builtin(char **v) {
+  int exporting = !strcmp(*v, "export");
+  if (exporting || !strcmp(*v, "unset")) {
+    if (!v[1]) {
+      fprintf(stderr, "%s: missing operand\n", *v);
+      return 2;
+    }
+    for (size_t i = 1; v[i]; i++) {
+      char *eq = exporting ? strchr(v[i], '=') : NULL;
+      if (eq)
+        *eq = 0;
+      if ((exporting && !eq) || !valid_name(v[i])) {
+        fprintf(stderr, "%s: invalid operand\n", *v);
+        return 2;
+      }
+      if (eq ? setenv(v[i], eq + 1, 1) : unsetenv(v[i])) {
+        perror(*v);
+        return 1;
+      }
+    }
+    return 0;
+  }
   if (!strcmp(*v, "cd")) {
     const char *path = v[1] ? v[1] : getenv("HOME");
     if (!path) {
@@ -93,7 +114,8 @@ static void child(Command *c, int prev, int p[]) {
 int execute(Command *cmd, size_t count) {
   char *name = cmd->argv[0];
   if (count == 1 &&
-      (!strcmp(name, "cd") || !strcmp(name, "pwd") || !strcmp(name, "exit")))
+      (!strcmp(name, "export") || !strcmp(name, "unset") ||
+       !strcmp(name, "cd") || !strcmp(name, "pwd") || !strcmp(name, "exit")))
     return parent(cmd);
   pid_t *ids = calloc(count, sizeof *ids);
   if (!ids) {
