@@ -48,6 +48,7 @@ void init_jobs(void) {
       perror("terminal");
       exit(1);
     }
+    handler(SIGTTIN, SIG_DFL);
     while (tcgetpgrp(tty) != getpgrp()) {
       if (tcgetpgrp(tty) < 0 || kill(0, SIGTTIN) < 0) {
         perror("foreground");
@@ -74,6 +75,9 @@ void init_jobs(void) {
   if (tty >= 0)
     sigaddset(&block, SIGINT);
   sigprocmask(SIG_BLOCK, &block, &mask);
+  sigdelset(&mask, SIGCHLD);
+  if (tty >= 0)
+    sigdelset(&mask, SIGINT);
 }
 void reset_child(void) {
   int signals[] = {SIGINT,  SIGQUIT, SIGTSTP, SIGTTIN,

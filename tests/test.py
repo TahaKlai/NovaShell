@@ -1,3 +1,4 @@
+import resource
 import subprocess
 import tempfile
 from pathlib import Path
@@ -36,3 +37,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check("history", "History disabled. Start with --history to enable.\n")
     check("printf a&&printf b||printf c", "ab")
     check("cat <absent\npwd", tmp+"\n", err="absent")
+
+    check("pwd >one >two\ncat one two", tmp+"\n")
+    check("printf a|cd sub\npwd", tmp+"\n")
+    check("printf a|cat <out", "HELLO WORLD|")
+    check("printf 'a|b'|cat", "a|b")
+    check("printf 'ok' &&", code=2, err="syntax")
+    check("echo a & echo b", code=2, err="syntax")
+    check("printf trailing\\", code=2, err="escape")
+    check("printf '<%s>' \"x\"' y' ''", "<x y><>")
+    check("export A=alpha\nprintenv A\nunset A\nprintenv A", "alpha\n", 1)
+    check("printf 1"+"|cat"*32, "1")
+
+    # Enough descriptors for the gate and first pipe, not the second pipe.
+    def limit_fds():
+        resource.setrlimit(resource.RLIMIT_NOFILE, (7, 7))
+
+    result = subprocess.run([shell, "-q"], cwd=tmp, input="sleep 30|cat|cat\npwd",
+                            capture_output=True, text=True, timeout=4,
+                            preexec_fn=limit_fds)
+    assert result.stdout == tmp+"\n" and "pipe" in result.stderr, result

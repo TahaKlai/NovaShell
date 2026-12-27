@@ -30,6 +30,10 @@ static int builtin(char **v) {
     return 0;
   }
   if (!strcmp(*v, "cd")) {
+    if (v[1] && v[2]) {
+      fprintf(stderr, "cd: too many arguments\n");
+      return 2;
+    }
     const char *path = v[1] ? v[1] : getenv("HOME");
     if (!path) {
       fprintf(stderr, "HOME unset\n");
@@ -180,12 +184,13 @@ int execute(Command *cmd, size_t count, int background) {
       }
       child(&cmd[n], prev, p);
     }
-    drop(p[1]);
     if (pid < 0) {
       perror("fork");
+      drop(p[1]);
       drop(p[0]);
       break;
     }
+    drop(p[1]);
     if (!n)
       j->group = pid;
     j->proc[n].pid = pid;

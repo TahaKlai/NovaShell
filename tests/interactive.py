@@ -50,6 +50,18 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not open(f"/proc/{pid}/task/{pid}/children").read().strip()
         send(b"history\n")
         assert b"  1  sleep 30|cat" in expect()
+        send(b"cat &\n")
+        expect()
+        for _ in range(15):
+            send(b"jobs\n")
+            if b"Stopped" in expect():
+                break
+            time.sleep(.02)
+        else:
+            raise AssertionError("background terminal read did not stop")
+        send(b"fg\n")
+        control(b"\x03")
+        expect()
         send(b"junk\x03")
         expect()
         send(b"\x04")
