@@ -10,3 +10,17 @@ char **lex(char *line);
 void release(char **v);
 extern int status, done;
 int run(char **v);
+
+#include <fcntl.h>
+#include <signal.h>
+typedef struct {
+  int fd, flags;
+  char *path;
+} Redirect;
+typedef struct {
+  char **argv;
+  size_t argc, nr;
+  Redirect *red;
+} Command;
+int execute(Command *cmd, size_t count);
+char *expand(char *s);

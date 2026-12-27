@@ -15,39 +15,51 @@ char **lex(char *s) {
       continue;
     }
     char *start = s, q = 0;
-    while (*s && (q || !isspace((unsigned char)*s))) {
-      if (*s == '\\' && q != '\'') {
-        if (!*++s) {
-          fprintf(stderr, "unfinished escape\n");
-          goto bad;
-        }
-      } else if (q == *s)
-        q = 0;
-      else if (!q && (*s == '\'' || *s == '"'))
-        q = *s;
+    if (!strncmp(s, "2>", 2) || !strncmp(s, ">>", 2))
+      s += 2;
+    else if (strchr("|<>", *s))
       s++;
-    }
+    else
+      while (*s && (q || (!isspace((unsigned char)*s) && !strchr("|<>", *s)))) {
+        if (*s == '\\' && q != '\'') {
+          if (!*++s) {
+            fprintf(stderr, "unfinished escape\n");
+            goto bad;
+          }
+        } else if (q == *s)
+          q = 0;
+        else if (!q && (*s == '\'' || *s == '"'))
+          q = *s;
+        s++;
+      }
     if (q) {
       fprintf(stderr, "unfinished quote\n");
       goto bad;
     }
-    char *p = v[n++] = strndup(start, s - start);
-    if (!p)
+    v[n++] = strndup(start, s - start);
+    if (!v[n - 1])
       goto bad;
-    for (char *a = start; a < s; a++) {
-      if (*a == '\\' && q != '\'')
-        *p++ = *++a;
-      else if (q == *a)
-        q = 0;
-      else if (!q && (*a == '\'' || *a == '"'))
-        q = *a;
-      else
-        *p++ = *a;
-    }
-    *p = 0;
   }
   return v;
 bad:
   release(v);
   return NULL;
+}
+
+char *expand(char *s) {
+  char q = 0, *out = malloc(strlen(s) + 1), *p = out;
+  if (!p)
+    return NULL;
+  for (char *a = s; *a; a++) {
+    if (*a == '\\' && q != '\'')
+      *p++ = *++a;
+    else if (q == *a)
+      q = 0;
+    else if (!q && (*a == '\'' || *a == '"'))
+      q = *a;
+    else
+      *p++ = *a;
+  }
+  *p = 0;
+  return out;
 }

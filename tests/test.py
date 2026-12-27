@@ -15,3 +15,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("echo 'oops", code=2, err="quote")
     check("false\nexit", code=1)
     check("exit 42\npwd", code=42)
+
+    check("seq 200000|cat|wc -l", "200000\n")
+    check("yes|head -n 1", "y\n")
+    check("printf 'hello world'|tr a-z A-Z>out\nprintf '|'>>out\ncat<out", "HELLO WORLD|")
+    check("missing_nova_cmd 2>err\ncat err|wc -l", "1\n")
+    check("pwd>file\npwd>bad/f\npwd", tmp+"\n", err="bad/f")
+    for bad in ("|pwd", "cat|", "echo >", "pwd >> <x"):
+        check(bad, code=2, err="syntax")
+    check("ls /proc/self/fd|wc -l\n"+"pwd>file\nprintf a|cat>file\n"*60+"ls /proc/self/fd|wc -l", "4\n4\n")
