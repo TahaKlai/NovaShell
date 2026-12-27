@@ -1,0 +1,9 @@
+/START_HERE.md
+/novash
+*.o
+core
+core.*
+*history*
+*.log
+.env*
+__pycache__/
