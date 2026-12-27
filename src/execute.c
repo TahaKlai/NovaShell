@@ -1,5 +1,7 @@
 #include "shell.h"
 static int builtin(char **v) {
+  if (!strcmp(*v, "jobs") || !strcmp(*v, "fg") || !strcmp(*v, "bg"))
+    return job_builtin(v);
   int exporting = !strcmp(*v, "export");
   if (exporting || !strcmp(*v, "unset")) {
     if (!v[1]) {
@@ -111,18 +113,28 @@ static void child(Command *c, int prev, int p[]) {
   perror(*v);
   _exit(code);
 }
-int execute(Command *cmd, size_t count) {
+int execute(Command *cmd, size_t count, int background) {
   char *name = cmd->argv[0];
-  if (count == 1 &&
-      (!strcmp(name, "export") || !strcmp(name, "unset") ||
+  if (!background && count == 1 &&
+      (!strcmp(name, "jobs") || !strcmp(name, "fg") || !strcmp(name, "bg") ||
+       !strcmp(name, "export") || !strcmp(name, "unset") ||
        !strcmp(name, "cd") || !strcmp(name, "pwd") || !strcmp(name, "exit")))
     return parent(cmd);
-  pid_t *ids = calloc(count, sizeof *ids);
-  if (!ids) {
-    perror("calloc");
+  Job *j = calloc(1, sizeof *j + count * sizeof(Process));
+  if (!j || !(j->name = strdup(name))) {
+    free(j);
+    perror("allocate job");
     return 1;
   }
-  int prev = -1, rc = 1;
+  j->count = count;
+  // No child touches the terminal before the entire group is ready.
+  int gate[2];
+  if (pipe(gate) < 0) {
+    perror("pipe");
+    abort_job(j);
+    return 1;
+  }
+  int prev = -1;
   fflush(NULL);
   size_t n = 0;
   for (; n < count; n++) {
@@ -132,33 +144,48 @@ int execute(Command *cmd, size_t count) {
       break;
     }
     pid_t pid = fork();
-    if (!pid)
+    if (!pid) {
+      close(gate[1]);
+      if (setpgid(0, j->group) < 0) {
+        perror("setpgid");
+        _exit(1);
+      }
+      reset_child();
+      char unused;
+      while (read(gate[0], &unused, 1) < 0 && errno == EINTR) {
+      }
+      close(gate[0]);
+      if (background && !n && !isatty(0)) {
+        int nullfd = open("/dev/null", O_RDONLY);
+        if (nullfd < 0 || dup2(nullfd, 0) < 0)
+          _exit(1);
+        close(nullfd);
+      }
       child(&cmd[n], prev, p);
+    }
     drop(p[1]);
     if (pid < 0) {
       perror("fork");
       drop(p[0]);
       break;
     }
-    ids[n] = pid;
+    if (!n)
+      j->group = pid;
+    j->proc[n].pid = pid;
+    j->alive++;
     drop(prev);
     prev = p[0];
+    if (setpgid(pid, j->group) < 0) {
+      perror("setpgid");
+      break;
+    }
   }
   drop(prev);
-  if (n < count)
-    for (size_t i = 0; i < n; i++)
-      kill(ids[i], SIGKILL);
-  for (size_t i = 0; i < n; i++) {
-    int st;
-    pid_t w;
-    do {
-      w = waitpid(ids[i], &st, 0);
-    } while (w < 0 && errno == EINTR);
-    if (w < 0)
-      perror("wait");
-    else if (i + 1 == count)
-      rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+  close(gate[0]);
+  if (n < count) {
+    abort_job(j);
+    close(gate[1]);
+    return 1;
   }
-  free(ids);
-  return rc;
+  return launch(j, gate[1], background);
 }

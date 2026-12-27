@@ -8,3 +8,4 @@ clean:
 	rm -f novash
 test: novash
 	python3 tests/test.py
+	python3 tests/interactive.py

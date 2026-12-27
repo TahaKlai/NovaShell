@@ -42,8 +42,14 @@ int run(char **v) {
     c->op = v[i];
     if (!v[i])
       break;
-    if (!strcmp(v[i], "&"))
-      goto syntax;
+    if (!strcmp(v[i], "&")) {
+      if (v[i + 1])
+        goto syntax;
+      for (size_t t = 0; t + 1 < k; t++)
+        if (strcmp(cmd[t].op, "|"))
+          goto syntax;
+      break;
+    }
     i++;
   }
   char **owned = calloc(n + 1, sizeof *owned);
@@ -68,7 +74,8 @@ int run(char **v) {
           }
         }
       }
-      status = execute(cmd + first, last - first + 1);
+      status = execute(cmd + first, last - first + 1,
+                       cmd[last].op && !strcmp(cmd[last].op, "&"));
       if (done)
         break;
     }

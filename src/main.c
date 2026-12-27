@@ -1,6 +1,7 @@
 #include "shell.h"
 int status, done;
 int main(void) {
+  init_jobs();
   char *line = NULL;
   size_t cap = 0;
   while (!done) {
@@ -8,6 +9,8 @@ int main(void) {
       printf("nova > ");
       fflush(stdout);
     }
+    if (!ready())
+      continue;
     ssize_t len = getline(&line, &cap, stdin);
     if (len < 0)
       break;
@@ -22,6 +25,7 @@ int main(void) {
       status = run(v);
     release(v);
   }
+  finish_jobs();
   free(line);
   return status;
 }
